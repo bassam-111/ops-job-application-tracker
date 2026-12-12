@@ -22,9 +22,9 @@ def render_page(rows, status_filter=None):
     today = date.today()
     shown = rows if not status_filter else [r for r in rows if r["status"] == status_filter]
     stats = summary(rows)
-    overdue = {r["company"] + r["role"] for r in overdue_deadlines(rows, today)}
-    due = {r["company"] + r["role"] for r in due_soon(rows, 7, today)}
-    follow = {r["company"] + r["role"] for r in follow_ups_due(rows, today)}
+    overdue = {(r["company"], r["role"]) for r in overdue_deadlines(rows, today)}
+    due = {(r["company"], r["role"]) for r in due_soon(rows, 7, today)}
+    follow = {(r["company"], r["role"]) for r in follow_ups_due(rows, today)}
 
     stat_cards = "".join(
         f"<span class='card'>{html.escape(s)}: {c}</span>"
@@ -32,7 +32,7 @@ def render_page(rows, status_filter=None):
 
     table_rows = ""
     for r in shown:
-        key = r["company"] + r["role"]
+        key = (r["company"], r["role"])
         badges = []
         if key in overdue:
             badges.append("<b class='overdue'>OVERDUE</b>")

@@ -81,3 +81,19 @@ class TestTracker(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class TestTupleKeyNoCollision(unittest.TestCase):
+    def test_concat_collision_does_not_share_badge(self):
+        # "AB"+"C" == "A"+"BC" as strings, but they are different applications.
+        rows = [
+            {"company": "AB", "role": "C", "location": "Remote", "work_mode": "Remote",
+             "status": "Applied", "applied_date": "2026-10-20", "deadline": "2026-10-25",
+             "follow_up_date": "", "contact_email": "", "notes": ""},
+            {"company": "A", "role": "BC", "location": "Remote", "work_mode": "Remote",
+             "status": "Applied", "applied_date": "2026-10-20", "deadline": "2030-11-20",
+             "follow_up_date": "", "contact_email": "", "notes": ""},
+        ]
+        page = render_page(rows)
+        # Only the AB/C row is overdue: exactly one OVERDUE badge.
+        self.assertEqual(page.count("OVERDUE"), 1)
