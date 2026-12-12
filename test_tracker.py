@@ -79,10 +79,6 @@ class TestTracker(unittest.TestCase):
             server.server_close()
 
 
-if __name__ == "__main__":
-    unittest.main(verbosity=2)
-
-
 class TestTupleKeyNoCollision(unittest.TestCase):
     def test_concat_collision_does_not_share_badge(self):
         # "AB"+"C" == "A"+"BC" as strings, but they are different applications.
@@ -97,3 +93,41 @@ class TestTupleKeyNoCollision(unittest.TestCase):
         page = render_page(rows)
         # Only the AB/C row is overdue: exactly one OVERDUE badge.
         self.assertEqual(page.count("OVERDUE"), 1)
+
+
+class TestCliAndParsing(unittest.TestCase):
+    def test_parse_date_blank_and_invalid(self):
+        from tracker import parse_date
+        self.assertIsNone(parse_date(""))
+        self.assertIsNone(parse_date("not-a-date"))
+        self.assertEqual(parse_date(" 2026-10-28 "), date(2026, 10, 28))
+
+    def test_load_missing_file_is_empty(self):
+        self.assertEqual(load_applications("/nonexistent/apps.csv"), [])
+
+    def test_cli_add_summary_and_list_filter(self):
+        import contextlib
+        import io
+        from cli import main as cli_main
+        with tempfile.TemporaryDirectory() as tmp:
+            csv_path = str(Path(tmp) / "apps.csv")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(cli_main([
+                    "--csv", csv_path, "add", "--company", "Example Corp",
+                    "--role", "Operations Coordinator", "--status", "Applied",
+                    "--applied-date", "2026-10-28"]), 0)
+                self.assertEqual(cli_main(["--csv", csv_path, "summary"]), 0)
+                self.assertEqual(cli_main(
+                    ["--csv", csv_path, "list", "--status", "Rejected"]), 0)
+            text = out.getvalue()
+            self.assertIn("Added:", text)
+            self.assertIn("Total: 1", text)
+            self.assertIn("  Applied: 1", text)
+            self.assertIn("0 application(s)", text)
+            rows = load_applications(csv_path)
+            self.assertEqual(rows[0]["company"], "Example Corp")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

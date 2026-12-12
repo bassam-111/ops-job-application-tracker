@@ -72,3 +72,7 @@ This project does not claim any certification, course completion, or
 employment outcome. It is a practical tool built from real job-search needs:
 deadlines slip, follow-ups get forgotten, and a single CSV plus a quick
 dashboard keeps both visible.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
