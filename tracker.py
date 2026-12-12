@@ -16,7 +16,7 @@ FIELDS = [
 
 def parse_date(value):
     """Return a date or None for a blank/invalid value."""
-    if not value:
+    if not value or not isinstance(value, str):
         return None
     try:
         return date.fromisoformat(value.strip())
@@ -25,12 +25,19 @@ def parse_date(value):
 
 
 def load_applications(path):
-    """Load applications from CSV into a list of dicts."""
+    """Load applications from CSV into a list of dicts.
+
+    Missing file or empty file -> []. Rows are normalised to FIELDS so
+    a CSV missing columns cannot crash callers with KeyError.
+    """
     path = Path(path)
     if not path.exists():
         return []
     with path.open(newline="", encoding="utf-8") as f:
-        return list(csv.DictReader(f))
+        return [{field: (row.get(field) or "") for field in FIELDS}
+                for row in csv.DictReader(f)
+                if any((v or "").strip() for v in row.values()
+                       if isinstance(v, str))]
 
 
 def save_applications(path, rows):
@@ -43,15 +50,26 @@ def save_applications(path, rows):
 
 
 def add_application(rows, **kwargs):
-    """Append one application row (unknown keys are ignored)."""
-    row = {k: kwargs.get(k, "") for k in FIELDS}
+    """Append one application row (unknown keys are ignored).
+
+    Raises ValueError for a blank company/role or a non-blank date
+    field that is not YYYY-MM-DD, instead of silently storing a row
+    the due/follow-up logic would then ignore.
+    """
+    row = {k: (kwargs.get(k) or "").strip() if isinstance(kwargs.get(k), str)
+           else kwargs.get(k, "") for k in FIELDS}
+    if not row["company"] or not row["role"]:
+        raise ValueError("company and role are required")
+    for field in ("applied_date", "deadline", "follow_up_date"):
+        if row[field] and parse_date(row[field]) is None:
+            raise ValueError(f"{field} must be YYYY-MM-DD, got {row[field]!r}")
     rows.append(row)
     return row
 
 
 def summary(rows):
     """Return total count and a per-status breakdown."""
-    return {"total": len(rows), "by_status": dict(Counter(r["status"] for r in rows))}
+    return {"total": len(rows), "by_status": dict(Counter(r.get("status") or "Unknown" for r in rows))}
 
 
 def overdue_deadlines(rows, today=None):
@@ -61,7 +79,7 @@ def overdue_deadlines(rows, today=None):
     out = []
     for row in rows:
         deadline = parse_date(row.get("deadline", ""))
-        if deadline and deadline < today and row["status"] not in closed:
+        if deadline and deadline < today and (row.get("status") or "") not in closed:
             out.append(row)
     return out
 
@@ -74,9 +92,9 @@ def due_soon(rows, days=7, today=None):
     out = []
     for row in rows:
         deadline = parse_date(row.get("deadline", ""))
-        if deadline and today <= deadline <= horizon and row["status"] not in closed:
+        if deadline and today <= deadline <= horizon and (row.get("status") or "") not in closed:
             out.append(row)
-    return sorted(out, key=lambda r: r["deadline"])
+    return sorted(out, key=lambda r: r.get("deadline") or "")
 
 
 def follow_ups_due(rows, today=None):
@@ -86,6 +104,6 @@ def follow_ups_due(rows, today=None):
     out = []
     for row in rows:
         follow_up = parse_date(row.get("follow_up_date", ""))
-        if follow_up and follow_up <= today and row["status"] not in closed:
+        if follow_up and follow_up <= today and (row.get("status") or "") not in closed:
             out.append(row)
-    return sorted(out, key=lambda r: r["follow_up_date"])
+    return sorted(out, key=lambda r: r.get("follow_up_date") or "")

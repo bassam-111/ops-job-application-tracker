@@ -129,5 +129,30 @@ class TestCliAndParsing(unittest.TestCase):
             self.assertEqual(rows[0]["company"], "Example Corp")
 
 
+
+
+class TestMalformedInput(unittest.TestCase):
+    def test_missing_columns_do_not_crash(self):
+        import tempfile, os
+        from tracker import load_applications as load, summary as summ
+        with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False) as fh:
+            fh.write("company,role\nAcme,Coordinator\n")
+            name = fh.name
+        try:
+            rows = load(name)
+            self.assertEqual(summ(rows)["total"], 1)
+            self.assertEqual(rows[0]["status"], "")
+        finally:
+            os.unlink(name)
+
+    def test_add_rejects_blank_and_bad_dates(self):
+        from tracker import add_application
+        with self.assertRaises(ValueError):
+            add_application([], company="  ", role="Coordinator")
+        with self.assertRaises(ValueError):
+            add_application([], company="Acme", role="Coordinator",
+                            deadline="next Friday")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

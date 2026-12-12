@@ -11,20 +11,21 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from tracker import (
-    due_soon, follow_ups_due, load_applications, overdue_deadlines, summary,
+    due_soon, follow_ups_due, load_applications, overdue_deadlines,
+    parse_date, summary,
 )
 
 CSV_PATH = Path(__file__).with_name("applications.csv")
 
 
-def render_page(rows, status_filter=None):
+def render_page(rows, status_filter=None, today=None):
     """Build the dashboard HTML for the given rows."""
-    today = date.today()
-    shown = rows if not status_filter else [r for r in rows if r["status"] == status_filter]
+    today = today or date.today()
+    shown = rows if not status_filter else [r for r in rows if r.get("status") == status_filter]
     stats = summary(rows)
-    overdue = {(r["company"], r["role"]) for r in overdue_deadlines(rows, today)}
-    due = {(r["company"], r["role"]) for r in due_soon(rows, 7, today)}
-    follow = {(r["company"], r["role"]) for r in follow_ups_due(rows, today)}
+    overdue = {(r.get("company"), r.get("role")) for r in overdue_deadlines(rows, today)}
+    due = {(r.get("company"), r.get("role")) for r in due_soon(rows, 7, today)}
+    follow = {(r.get("company"), r.get("role")) for r in follow_ups_due(rows, today)}
 
     stat_cards = "".join(
         f"<span class='card'>{html.escape(s)}: {c}</span>"
@@ -32,7 +33,7 @@ def render_page(rows, status_filter=None):
 
     table_rows = ""
     for r in shown:
-        key = (r["company"], r["role"])
+        key = (r.get("company"), r.get("role"))
         badges = []
         if key in overdue:
             badges.append("<b class='overdue'>OVERDUE</b>")
@@ -40,7 +41,7 @@ def render_page(rows, status_filter=None):
             badges.append("<b class='due'>DUE SOON</b>")
         if key in follow:
             badges.append("<b class='follow'>FOLLOW-UP DUE</b>")
-        cells = "".join(f"<td>{html.escape(r[f] or '-')}</td>" for f in (
+        cells = "".join(f"<td>{html.escape(r.get(f) or '-')}</td>" for f in (
             "company", "role", "location", "work_mode", "status",
             "applied_date", "deadline", "follow_up_date"))
         table_rows += f"<tr>{cells}<td>{' '.join(badges)}</td></tr>"
@@ -67,7 +68,14 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802 (http.server naming)
         query = parse_qs(urlparse(self.path).query)
         status_filter = query.get("status", [None])[0]
-        body = render_page(load_applications(CSV_PATH), status_filter).encode()
+        raw_today = query.get("today", [None])[0]
+        today = parse_date(raw_today) if raw_today else date.today()
+        if today is None:
+            self.send_response(400)
+            self.end_headers()
+            self.wfile.write(b"today must be YYYY-MM-DD")
+            return
+        body = render_page(load_applications(CSV_PATH), status_filter, today).encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))

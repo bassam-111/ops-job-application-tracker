@@ -30,7 +30,7 @@ python3 cli.py due --days 7
 python3 cli.py followups
 python3 cli.py add --company "Example Corp" --role "Operations Coordinator" \
   --location Remote --work-mode Remote --status Applied \
-  --applied-date 2026-10-28 --follow-up-date 2026-11-04
+  --applied-date 2026-12-12 --follow-up-date 2026-12-19
 python3 web.py   # then open http://127.0.0.1:8000
 ```
 
@@ -42,13 +42,18 @@ Edit `applications.csv` directly, or use `cli.py add`. Columns:
 follow_up_date, contact_email, notes`
 
 Dates are `YYYY-MM-DD`. Blank deadlines and follow-up dates are allowed.
-The shipped CSV contains **sample data only** (example.com contacts) — replace
-it with your own applications.
+The shipped CSV contains **sample data only** (example.com contacts,
+fixed Dec 2026 dates — a mix of overdue / due-soon / follow-up-due as
+of 2026-12-12; pass `--today 2026-12-12` to the CLI or `?today=2026-12-12`
+to the web view to reproduce that mix later) — replace it with your
+own applications. The `notes` and `contact_email` columns are stored
+in the CSV only and are not shown on the web dashboard.
 
 ## Tests
 
 ```bash
 python3 test_tracker.py
+# or, with pytest installed: python3 -m pytest -q
 ```
 
 Covers status summaries, overdue/due-soon/follow-up logic (including that
