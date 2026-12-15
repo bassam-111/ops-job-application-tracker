@@ -6,7 +6,7 @@ Usage:
     python3 cli.py due [--days 7]
     python3 cli.py followups
     python3 cli.py add --company X --role Y --location Remote --work-mode Remote \
-        --status Applied --applied-date 2026-10-28
+        --status Applied --applied-date 2027-01-16
 """
 import argparse
 from datetime import date
@@ -33,7 +33,7 @@ def main(argv=None):
     parser.add_argument("--csv", default=str(DEFAULT_CSV), help="CSV file to use")
     parser.add_argument("--today", default=None, metavar="YYYY-MM-DD",
                         help="reference date (default: today); use "
-                             "2026-12-12 to reproduce the sample mix")
+                             "2027-01-16 to reproduce the sample mix")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_list = sub.add_parser("list", help="List applications")
